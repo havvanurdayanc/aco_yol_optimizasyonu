@@ -1,0 +1,7 @@
+streamlit
+requests
+numpy
+pandas
+matplotlib
+folium
+streamlit-folium

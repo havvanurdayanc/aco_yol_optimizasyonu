@@ -221,3 +221,8 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Gizli dosyalar (odev UYARI 1)
+.env
+.streamlit/secrets.toml
+figure/
