@@ -226,3 +226,4 @@ __marimo__/
 .env
 .streamlit/secrets.toml
 figure/
+.venv-1/

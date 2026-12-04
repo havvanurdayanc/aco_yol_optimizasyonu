@@ -1,13 +1,37 @@
-# aco_yol_optimizasyonu
 # Kampüs Ring Otobüsü Rota Optimizasyonu (Karınca Kolonisi)
 
 **Senaryo 7:** Bir üniversite kampüsünde ring seferi yapan otobüs; fakülteler, yurtlar ve spor kompleksi gibi **10 durağa** uğrayarak turu **en kısa sürede** tamamlamalıdır.
 
+Kampüs olarak Isparta Çünür Yerleşkesi seçilmiştir (Isparta Uygulamalı Bilimler Üniversitesi ve Süleyman Demirel Üniversitesi binalarının bulunduğu ortak kampüs alanı).
+
 Bu projede:
-1. Durakların koordinatları **Google Geocoding API** ile alınır.
+1. Durakların koordinatları **Google Places API** ile alınır.
 2. Duraklar arasındaki gerçek araç yolu mesafesi ve süresi **Google Routes API** ile hesaplanır.
 3. **Karınca Kolonisi Optimizasyonu (ACO)** ile en kısa ring turu bulunur.
 4. Sonuçlar **Streamlit** arayüzünde harita ve grafiklerle gösterilir.
+
+## Duraklar
+
+| # | Durak |
+| --- | --- |
+| 1 | SDÜ Batı Yerleşkesi Otobüs Durağı (başlangıç ve bitiş) |
+| 2 | ISUBÜ Teknik Bilimler Yüksekokulu |
+| 3 | ISUBÜ Dil Öğretimi Uygulama ve Araştırma Merkezi (DİLMER) |
+| 4 | ISUBÜ Orman Fakültesi |
+| 5 | ISUBÜ Ziraat Fakültesi |
+| 6 | ISUBÜ Kampüs Konukevi |
+| 7 | SDÜ Doğu Yerleşkesi Yemekhanesi |
+| 8 | SDÜ Spor Tesisleri |
+| 9 | Mihri Hatun Öğrenci Yurdu |
+| 10 | Kredi Yurtlar Kurumu Yurt Binası |
+
+## Sonuç
+
+Google Maps verisiyle bulunan en kısa ring turu (toplam **23.93 dakika**):
+
+Batı Yerleşkesi Durağı -> DİLMER -> Doğu Yemekhanesi -> Mihri Hatun Yurdu -> Orman Fakültesi -> Ziraat Fakültesi -> Kampüs Konukevi -> KYK Yurdu -> Teknik Bilimler MYO -> Spor Tesisleri -> Batı Yerleşkesi Durağı
+
+Sonuç, 9 durağın tüm olası sıralamaları (362.880 sıralama) tek tek denenerek kontrol edilmiştir. Algoritmanın bulduğu tur, gerçekten en kısa turdur.
 
 ## Proje yapısı
 
@@ -18,10 +42,12 @@ aco_yol_optimizasyonu/
 |-- config.py                ACO parametreleri ve genel ayarlar
 |-- requirements.txt         Gerekli kütüphaneler
 |-- data/
-|   |-- coordinates.py       10 durağın adı ve adresi
-|   |-- *.csv                Google'dan alınan koordinat ve matrisler (otomatik oluşur)
+|   |-- coordinates.py       10 durağın adı
+|   |-- koordinatlar.csv     Google'dan alınan koordinatlar
+|   |-- mesafe_matrisi.csv   Duraklar arası yol mesafesi (km)
+|   |-- sure_matrisi.csv     Duraklar arası yolculuk süresi (dakika)
 |-- core/
-|   |-- haversine.py         Kuş uçuşu mesafe (test ve karşılaştırma için)
+|   |-- haversine.py         Kuş uçuşu mesafe
 |   |-- matrix_utils.py      Google API: koordinat + mesafe/süre matrisi
 |   |-- ant_algorithm.py     Karınca Kolonisi algoritması
 |-- visual/
@@ -41,10 +67,10 @@ pip install -r requirements.txt
 
 ## API anahtarı
 
-1. Google Cloud Console'da bir proje oluşturun ve faturalandırmayı etkinleştirin.
-2. **Geocoding API** ve **Routes API**'yi etkinleştirin.
-3. Bir API anahtarı oluşturun ve yalnızca bu iki API ile kısıtlayın.
-4. Anahtarı `.streamlit/secrets.toml` dosyasına yazın:
+Projede Google'ın ücretsiz **Maps Demo Key** anahtarı kullanılmıştır. Bu anahtar için kart veya faturalandırma gerekmez.
+
+1. https://developers.google.com/maps/demo-key adresinden kişisel Google hesabıyla anahtar alın.
+2. Anahtarı `.streamlit/secrets.toml` dosyasına yazın:
 
 ```
 GOOGLE_MAPS_API_KEY = "anahtariniz"
@@ -52,7 +78,7 @@ GOOGLE_MAPS_API_KEY = "anahtariniz"
 
 **Güvenlik:** `.streamlit/secrets.toml`, `.env` ve `figure/` `.gitignore` dosyasına eklenmiştir. API anahtarı GitHub'a yüklenmez ve kodun içine yazılmaz.
 
-Anahtar yoksa uygulama **Deneme verisi** seçeneğiyle de çalışır (rastgele noktalar ve kuş uçuşu mesafe). Bu seçenek sadece test içindir.
+Google'dan alınan veriler `data/` klasörüne CSV olarak kaydedilir. Bu dosyalar varken uygulama API'ye tekrar istek atmaz, yani anahtar olmadan da çalışır. Durak listesi değişirse veriler yeniden alınır.
 
 ## Çalıştırma
 
@@ -61,13 +87,12 @@ streamlit run main.py
 ```
 
 Sol menüden:
-- Deneme verisi kullanılıp kullanılmayacağı
 - Neyin kısaltılacağı: süre (dakika) veya mesafe (km)
 - ACO parametreleri: karınca sayısı, iterasyon sayısı, alpha, beta, buharlaşma oranı
 
 seçilir. **Algoritmayı Başlat** düğmesine basınca en kısa tur sırası, toplam süre veya mesafe, turun harita üzerindeki çizimi ve iterasyonlara göre en kısa tur grafiği gösterilir. Grafikler `figure/rota.png` ve `figure/convergence.png` olarak da kaydedilir.
 
-Google verisi ilk çalıştırmada `data/` klasörüne CSV olarak kaydedilir. Sonraki çalıştırmalarda API'ye tekrar istek atılmaz. Durak listesi değişirse veri otomatik olarak yeniden alınır.
+"Deneme verisi kullan" seçeneği, rastgele noktalar ve kuş uçuşu mesafeyle test yapmak içindir.
 
 ## Algoritma (ACO)
 
@@ -87,4 +112,4 @@ Google verisi ilk çalıştırmada `data/` klasörüne CSV olarak kaydedilir. So
 
 ## Kullanılan teknolojiler
 
-Python, NumPy, Pandas, Matplotlib, Folium, Streamlit, Google Geocoding API, Google Routes API
+Python, NumPy, Pandas, Matplotlib, Folium, Streamlit, Google Places API, Google Routes API
