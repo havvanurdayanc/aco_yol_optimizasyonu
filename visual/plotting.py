@@ -1,80 +1,76 @@
-
 import os
 
+import folium
 import matplotlib.pyplot as plt
 
 import config
 
 
-def _kaydet(sekil, dosya_adi):
+def yakinsama_grafigi(gecmis, birim):
+    fig, ax = plt.subplots(figsize=(8, 4))
+    ax.plot(range(1, len(gecmis) + 1), gecmis, color="blue")
+    ax.set_title("İterasyonlara Göre En Kısa Tur")
+    ax.set_xlabel("İterasyon")
+    ax.set_ylabel("En kısa tur (" + birim + ")")
+    ax.grid(True)
+
     os.makedirs(config.SEKIL_KLASORU, exist_ok=True)
-    yol = os.path.join(config.SEKIL_KLASORU, dosya_adi)
-    sekil.savefig(yol, dpi=150, bbox_inches="tight")
-    return yol
+    fig.savefig(config.SEKIL_KLASORU + "/convergence.png", bbox_inches="tight")
+    return fig
 
 
-def yakinsama_grafigi(gecmis, birim, kaydet=True):
-    """İterasyonlara göre en iyi tur uzunluğu (convergence.png)."""
-    sekil, eksen = plt.subplots(figsize=(8, 4))
-    eksen.plot(range(1, len(gecmis) + 1), gecmis, color="#2563eb", linewidth=2)
-    eksen.set_title("İterasyonlara Göre En Kısa Tur")
-    eksen.set_xlabel("İterasyon")
-    eksen.set_ylabel(f"En iyi tur uzunluğu ({birim})")
-    eksen.grid(alpha=0.3)
-    if kaydet:
-        _kaydet(sekil, "convergence.png")
-    return sekil
+def rota_grafigi(tablo, tur):
+    enlemler = list(tablo["enlem"])
+    boylamlar = list(tablo["boylam"])
+    adlar = list(tablo["ad"])
+
+    x = []
+    y = []
+    for durak in tur:
+        x.append(boylamlar[durak])
+        y.append(enlemler[durak])
+
+    fig, ax = plt.subplots(figsize=(8, 7))
+    ax.plot(x, y, color="blue")
+    ax.scatter(boylamlar, enlemler, color="orange", s=80)
+    ax.scatter(boylamlar[tur[0]], enlemler[tur[0]], color="red", s=200, marker="*")
+
+    for sira in range(len(tur) - 1):
+        durak = tur[sira]
+        ax.text(boylamlar[durak], enlemler[durak], str(sira + 1) + ". " + adlar[durak], fontsize=9)
+
+    ax.set_title("En Kısa Ring Turu")
+    ax.set_xlabel("Boylam")
+    ax.set_ylabel("Enlem")
+    ax.grid(True)
+
+    os.makedirs(config.SEKIL_KLASORU, exist_ok=True)
+    fig.savefig(config.SEKIL_KLASORU + "/rota.png", bbox_inches="tight")
+    return fig
 
 
-def rota_grafigi(koordinat_tablosu, tur, kaydet=True):
-    """Durakları ve en kısa turu enlem-boylam düzleminde çizer (rota.png)."""
-    enlemler = koordinat_tablosu["enlem"].to_numpy()
-    boylamlar = koordinat_tablosu["boylam"].to_numpy()
-    adlar = list(koordinat_tablosu["ad"])
+def rota_haritasi(tablo, tur):
+    enlemler = list(tablo["enlem"])
+    boylamlar = list(tablo["boylam"])
+    adlar = list(tablo["ad"])
 
-    sekil, eksen = plt.subplots(figsize=(8, 7))
-    eksen.plot(boylamlar[tur], enlemler[tur], "-", color="#2563eb", linewidth=2, zorder=1)
-    eksen.scatter(boylamlar, enlemler, s=80, color="#f97316", edgecolor="black", zorder=2)
-    eksen.scatter(boylamlar[tur[0]], enlemler[tur[0]], s=200, marker="*",
-                  color="#dc2626", edgecolor="black", zorder=3, label="Başlangıç / Bitiş")
+    merkez = [sum(enlemler) / len(enlemler), sum(boylamlar) / len(boylamlar)]
+    harita = folium.Map(location=merkez, zoom_start=16, tiles="Esri.WorldStreetMap")
 
-    # Her durağın yanına ziyaret sırası ve adı
-    for sira, durak in enumerate(tur[:-1]):
-        eksen.annotate(f"{sira + 1}. {adlar[durak]}", (boylamlar[durak], enlemler[durak]),
-                       textcoords="offset points", xytext=(6, 6), fontsize=9)
+    noktalar = []
+    for durak in tur:
+        noktalar.append([enlemler[durak], boylamlar[durak]])
+    folium.PolyLine(noktalar, color="blue", weight=4).add_to(harita)
 
-    eksen.set_title("En Kısa Ring Turu")
-    eksen.set_xlabel("Boylam")
-    eksen.set_ylabel("Enlem")
-    eksen.legend(loc="best")
-    eksen.grid(alpha=0.3)
-    if kaydet:
-        _kaydet(sekil, "rota.png")
-    return sekil
-
-
-def rota_haritasi(koordinat_tablosu, tur):
-    """En kısa turu Folium haritası üzerinde gösterir (Streamlit'te st_folium ile)."""
-    import folium
-
-    noktalar = list(zip(koordinat_tablosu["enlem"], koordinat_tablosu["boylam"]))
-    adlar = list(koordinat_tablosu["ad"])
-    merkez = (koordinat_tablosu["enlem"].mean(), koordinat_tablosu["boylam"].mean())
-
-    harita = folium.Map(location=merkez, zoom_start=15)
-
-    # Tur çizgisi 
-    folium.PolyLine([noktalar[i] for i in tur], color="#2563eb", weight=4, opacity=0.8).add_to(harita)
-
-    # Durak işaretleri
-    for sira, durak in enumerate(tur[:-1]):
-        renk = "red" if sira == 0 else "orange"
+    for sira in range(len(tur) - 1):
+        durak = tur[sira]
+        renk = "orange"
+        if sira == 0:
+            renk = "red"
         folium.Marker(
-            noktalar[durak],
-            tooltip=f"{sira + 1}. {adlar[durak]}",
-            icon=folium.Icon(color=renk, icon="bus", prefix="fa"),
+            [enlemler[durak], boylamlar[durak]],
+            tooltip=str(sira + 1) + ". " + adlar[durak],
+            icon=folium.Icon(color=renk),
         ).add_to(harita)
 
-    harita.fit_bounds([[min(p[0] for p in noktalar), min(p[1] for p in noktalar)],
-                       [max(p[0] for p in noktalar), max(p[1] for p in noktalar)]])
     return harita

@@ -1,102 +1,95 @@
-
-import numpy as np
+import random
 
 
 class KarincaKolonisi:
-    def __init__(self, matris, karinca_sayisi, iterasyon_sayisi,
-                 alpha, beta, buharlasma, q, baslangic_feromon,
-                 baslangic_duragi=0, tohum=None):
-        self.matris = np.array(matris, dtype=float)
-        self.n = len(self.matris)
-        self.karinca_sayisi = int(karinca_sayisi)
-        self.iterasyon_sayisi = int(iterasyon_sayisi)
-        self.alpha = float(alpha)
-        self.beta = float(beta)
-        self.buharlasma = float(buharlasma)
-        self.q = float(q)
-        self.baslangic = int(baslangic_duragi)
-        self.rng = np.random.default_rng(tohum)
+    def __init__(self, matris, karinca_sayisi, iterasyon_sayisi, alpha, beta,
+                 buharlasma, q, baslangic_feromon, baslangic_duragi=0, tohum=None):
+        self.matris = matris
+        self.n = len(matris)
+        self.karinca_sayisi = karinca_sayisi
+        self.iterasyon_sayisi = iterasyon_sayisi
+        self.alpha = alpha
+        self.beta = beta
+        self.buharlasma = buharlasma
+        self.q = q
+        self.baslangic = baslangic_duragi
 
- 
-        self.feromon = np.full((self.n, self.n), float(baslangic_feromon))
+        self.feromon = []
+        for i in range(self.n):
+            self.feromon.append([baslangic_feromon] * self.n)
 
-        
-        with np.errstate(divide="ignore"):
-            self.gorunurluk = np.where(self.matris > 0, 1.0 / self.matris, 0.0)
+        if tohum is not None:
+            random.seed(tohum)
 
     def tur_uzunlugu(self, tur):
-        """tur: [0, 3, 1, ..., 0] gibi durak sırası. Toplam uzunluğu döndürür."""
-        toplam = 0.0
+        toplam = 0
         for i in range(len(tur) - 1):
             toplam += self.matris[tur[i]][tur[i + 1]]
         return toplam
 
+    def sonraki_durak(self, simdiki, gidilmemis):
+        degerler = []
+        for durak in gidilmemis:
+            mesafe = self.matris[simdiki][durak]
+            if mesafe == 0:
+                mesafe = 0.0001
+            feromon = self.feromon[simdiki][durak] ** self.alpha
+            yakinlik = (1 / mesafe) ** self.beta
+            degerler.append(feromon * yakinlik)
+
+        toplam = sum(degerler)
+        secim = random.random() * toplam
+        birikim = 0
+        for i in range(len(gidilmemis)):
+            birikim += degerler[i]
+            if birikim >= secim:
+                return gidilmemis[i]
+        return gidilmemis[-1]
+
     def tur_olustur(self):
-        """Bir karıncanın başlangıçtan çıkıp tüm durakları gezip döndüğü tur."""
         tur = [self.baslangic]
-        gidilmemis = set(range(self.n)) - {self.baslangic}
+        gidilmemis = []
+        for i in range(self.n):
+            if i != self.baslangic:
+                gidilmemis.append(i)
 
-        while gidilmemis:
-            simdiki = tur[-1]
-            adaylar = np.array(sorted(gidilmemis))
-
-           
-            feromon = self.feromon[simdiki, adaylar] ** self.alpha
-            yakinlik = self.gorunurluk[simdiki, adaylar] ** self.beta
-            cekicilik = feromon * yakinlik
-
-          
-            toplam = cekicilik.sum()
-            if toplam > 0:
-                olasiliklar = cekicilik / toplam
-            else:
-                olasiliklar = np.full(len(adaylar), 1.0 / len(adaylar))
-
-            sonraki = int(self.rng.choice(adaylar, p=olasiliklar))
+        while len(gidilmemis) > 0:
+            sonraki = self.sonraki_durak(tur[-1], gidilmemis)
             tur.append(sonraki)
             gidilmemis.remove(sonraki)
 
-        tur.append(self.baslangic)  # Başlangıca geri dön
+        tur.append(self.baslangic)
         return tur
 
-    def feromon_guncelle(self, turlar, uzunluklar):
-        """Önce buharlaşma, sonra her karıncanın kendi turuna feromon bırakması."""
-        # 1) Buharlaşma: eski izler zamanla zayıflar
-        self.feromon *= (1.0 - self.buharlasma)
+    def feromon_guncelle(self, turlar):
+        for i in range(self.n):
+            for j in range(self.n):
+                self.feromon[i][j] = self.feromon[i][j] * (1 - self.buharlasma)
 
-       
-        for tur, uzunluk in zip(turlar, uzunluklar):
-            if uzunluk <= 0:
-                continue
-            miktar = self.q / uzunluk
-            for i in range(len(tur) - 1):
-                a, b = tur[i], tur[i + 1]
+        for tur in turlar:
+            miktar = self.q / self.tur_uzunlugu(tur)
+            for k in range(len(tur) - 1):
+                a = tur[k]
+                b = tur[k + 1]
                 self.feromon[a][b] += miktar
-                self.feromon[b][a] += miktar  # Yol iki yönlü kabul edilir
+                self.feromon[b][a] += miktar
 
     def calistir(self):
-        """
-        Algoritmayı çalıştırır.
-        Döndürür: (en_iyi_tur, en_iyi_uzunluk, gecmis)
-          gecmis[i] = i. iterasyonun sonundaki en iyi uzunluk (yakınsama grafiği için)
-        """
-        en_iyi_tur, en_iyi_uzunluk = None, float("inf")
+        en_iyi_tur = None
+        en_iyi_uzunluk = float("inf")
         gecmis = []
 
-        for _ in range(self.iterasyon_sayisi):
-            
-            turlar = [self.tur_olustur() for _ in range(self.karinca_sayisi)]
-            uzunluklar = [self.tur_uzunlugu(t) for t in turlar]
+        for iterasyon in range(self.iterasyon_sayisi):
+            turlar = []
+            for karinca in range(self.karinca_sayisi):
+                tur = self.tur_olustur()
+                turlar.append(tur)
+                uzunluk = self.tur_uzunlugu(tur)
+                if uzunluk < en_iyi_uzunluk:
+                    en_iyi_uzunluk = uzunluk
+                    en_iyi_tur = tur
 
-           
-            en_kisa = int(np.argmin(uzunluklar))
-            if uzunluklar[en_kisa] < en_iyi_uzunluk:
-                en_iyi_uzunluk = uzunluklar[en_kisa]
-                en_iyi_tur = turlar[en_kisa]
-
-            self.feromon_guncelle(turlar, uzunluklar)
-
-            
+            self.feromon_guncelle(turlar)
             gecmis.append(en_iyi_uzunluk)
 
         return en_iyi_tur, en_iyi_uzunluk, gecmis
